@@ -3,8 +3,16 @@ on:
   push:
   workflow_dispatch:
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "GitHub Actions is working"
   build:
-    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - name: Build DLL
@@ -13,7 +21,14 @@ jobs:
           $spec = Get-ChildItem -Recurse -Filter buildspec.json | Select-Object -First 1
           if (-not $spec) { throw "buildspec.json not found" }
           Set-Location $spec.DirectoryName
-          cmake --preset windows-x64
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $ver = & $vswhere -latest -products * -property installationVersion
+          Write-Host "Visual Studio $ver"
+          if ($ver -like "18.*") {
+            cmake --preset windows-x64 -G "Visual Studio 18 2026" -A x64
+          } else {
+            cmake --preset windows-x64
+          }
           if ($LASTEXITCODE) { exit 1 }
           cmake --build --preset windows-x64 --parallel
           if ($LASTEXITCODE) { exit 1 }
@@ -21,6 +36,6 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
       - uses: actions/upload-artifact@v4
         with:
-          name: obs-17live-onecomme-1.0.0-windows-x64
+          name: obs-17live-onecomme-1.0.0-${{ matrix.os }}
           path: out
           if-no-files-found: error
