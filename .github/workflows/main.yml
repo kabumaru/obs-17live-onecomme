@@ -1,0 +1,26 @@
+name: Build
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build DLL
+        shell: pwsh
+        run: |
+          $spec = Get-ChildItem -Recurse -Filter buildspec.json | Select-Object -First 1
+          if (-not $spec) { throw "buildspec.json not found" }
+          Set-Location $spec.DirectoryName
+          cmake --preset windows-x64
+          if ($LASTEXITCODE) { exit 1 }
+          cmake --build --preset windows-x64 --parallel
+          if ($LASTEXITCODE) { exit 1 }
+          cmake --install build_x64 --prefix "$env:GITHUB_WORKSPACE/out" --config RelWithDebInfo
+          if ($LASTEXITCODE) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: obs-17live-onecomme-1.0.0-windows-x64
+          path: out
+          if-no-files-found: error
